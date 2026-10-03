@@ -1,0 +1,8 @@
+# Cada pessoa/ambiente tem seu próprio projeto Apps Script e sua própria
+# planilha; este arquivo não deve ser compartilhado entre clones do repo.
+.clasp.json
+
+# Configurações locais do Claude Code (específicas desta máquina).
+.claude/settings.local.json
+
+node_modules/
