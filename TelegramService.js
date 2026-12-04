@@ -11,7 +11,7 @@ function enviarMensagemTelegram(token, chatId, texto) {
       chat_id: chatId,
       text: texto,
       parse_mode: 'HTML',
-      disable_web_page_preview: false,
+      disable_web_page_preview: true,
     }),
     muteHttpExceptions: true,
   };
