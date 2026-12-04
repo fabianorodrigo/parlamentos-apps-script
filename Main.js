@@ -106,6 +106,18 @@ function verificarPautas() {
 
   const diasJanela = obterDiasJanela();
   const jaNotificados = obterIdsNotificados();
+  const inicioExecucao = Date.now();
+
+  // O Apps Script mata a execução de forma abrupta (sem lançar exceção
+  // capturável) ao chegar no limite de tempo da plataforma — o que pode
+  // interromper no meio de uma busca de ementa (Alerj/CMRJ fazem várias
+  // chamadas HTTP sequenciais por item) ou mesmo do envio ao Telegram,
+  // deixando incerto se a mensagem chegou. Por isso verificamos a margem de
+  // tempo *antes* de começar cada fonte/item: ao ficar perto do limite, paramos
+  // de forma limpa e deixamos os itens restantes (ainda não registrados em
+  // Notificados) para a próxima execução do gatilho horário.
+  const tempoEsgotando = () =>
+    Date.now() - inicioExecucao > TEMPO_LIMITE_EXECUCAO_MS;
 
   logMensagem(
     "INFO",
@@ -124,7 +136,15 @@ function verificarPautas() {
 
   let totalNotificacoes = 0;
 
-  fontes.forEach((fonte) => {
+  for (const fonte of fontes) {
+    if (tempoEsgotando()) {
+      logMensagem(
+        "AVISO",
+        `Tempo de execução esgotando; "${fonte.nome}" e as fontes seguintes ficam para a próxima execução.`,
+      );
+      break;
+    }
+
     logMensagem("INFO", `Buscando pauta em ${fonte.nome}...`);
 
     let itens = [];
@@ -135,21 +155,29 @@ function verificarPautas() {
         "ERRO",
         `Falha ao buscar pauta de ${fonte.nome}: ${e.message}`,
       );
-      return;
+      continue;
     }
 
     let novos = 0;
     let notificacoesFonte = 0;
 
-    itens.forEach((item) => {
-      if (jaNotificados.has(item.idUnico)) return;
+    for (const item of itens) {
+      if (jaNotificados.has(item.idUnico)) continue;
       novos++;
+
+      if (tempoEsgotando()) {
+        logMensagem(
+          "AVISO",
+          `Tempo de execução esgotando; interrompendo ${fonte.nome} em "${item.idUnico}" — os itens restantes ficam para a próxima execução.`,
+        );
+        break;
+      }
 
       const correspondencias = encontrarCorrespondencias(
         item.textoBusca,
         assuntos,
       );
-      if (correspondencias.length === 0) return;
+      if (correspondencias.length === 0) continue;
 
       logMensagem(
         "INFO",
@@ -179,7 +207,8 @@ function verificarPautas() {
       // quando a correspondência caiu fora da ementa (ex.: no texto do
       // órgão/evento, ou quando não há ementa disponível).
       const termoJaNaEmenta =
-        item.ementa && normalizarTexto(item.ementa).includes(termoNormalizado);
+        item.ementa &&
+        contemPalavraCompleta(normalizarTexto(item.ementa), termoNormalizado);
       const trecho = termoJaNaEmenta ? "" : trechoBruto;
 
       try {
@@ -198,13 +227,13 @@ function verificarPautas() {
           `Falha ao notificar item ${item.idUnico}: ${e.message}`,
         );
       }
-    });
+    }
 
     logMensagem(
       "INFO",
       `${fonte.nome}: ${itens.length} item(ns) retornado(s), ${novos} novo(s), ${notificacoesFonte} notificação(ões) enviada(s).`,
     );
-  });
+  }
 
   limparNotificadosAntigos();
   logMensagem(
@@ -267,6 +296,6 @@ function enviarResumoDiario() {
 function encontrarCorrespondencias(textoBusca, assuntos) {
   const normalizado = normalizarTexto(textoBusca);
   return assuntos.filter((assunto) =>
-    normalizado.includes(assunto.normalizado),
+    contemPalavraCompleta(normalizado, assunto.normalizado),
   );
 }

@@ -17,6 +17,10 @@ const CHAVES_PROPRIEDADES = {
 const PADRAO_DIAS_JANELA = 3; // quantos dias à frente buscar pauta (Câmara/Senado)
 const PADRAO_DIAS_RETENCAO_NOTIFICADOS = 60; // por quantos dias manter o histórico de notificados
 
+// Margem de segurança antes do limite de execução do Apps Script (6 minutos
+// para a maioria das contas) — ver uso em `verificarPautas` (Main.js).
+const TEMPO_LIMITE_EXECUCAO_MS = 5 * 60 * 1000;
+
 function obterPropriedade(chave, valorPadrao) {
   const valor = PropertiesService.getScriptProperties().getProperty(chave);
   return valor === null || valor === '' ? valorPadrao : valor;

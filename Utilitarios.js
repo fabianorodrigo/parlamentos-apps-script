@@ -32,16 +32,37 @@ function coletarTextos(valor, lista) {
   return lista;
 }
 
+function escaparRegex(texto) {
+  return (texto || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
- * Posição (no texto original, não normalizado) da primeira ocorrência de
- * `termoNormalizado` — busca feita de forma normalizada (sem acento/caixa),
- * mas a posição é devolvida no índice do texto original, assumindo que a
- * normalização não altera o comprimento da string (verdade para o alfabeto
- * usado nestas fontes).
+ * Um assunto cadastrado só "bate" com o texto quando ocorre como palavra (ou
+ * frase) inteira, nunca como substring dentro de outra palavra — ex.: o
+ * assunto "água" não deve bater com "Jacarepaguá" (que contém "agua" como
+ * substring depois de normalizado, mas não como palavra). `\b` funciona bem
+ * aqui porque, após `normalizarTexto`, o texto já está em ASCII
+ * minúsculo/sem acento, então toda letra conta como caractere de palavra.
+ */
+function contemPalavraCompleta(textoNormalizado, termoNormalizado) {
+  if (!termoNormalizado) return false;
+  const regex = new RegExp(`\\b${escaparRegex(termoNormalizado)}\\b`);
+  return regex.test(textoNormalizado);
+}
+
+/**
+ * Posição (no texto original, não normalizado) da ocorrência de
+ * `termoNormalizado` como palavra inteira (ver `contemPalavraCompleta`) —
+ * busca feita de forma normalizada (sem acento/caixa), mas a posição é
+ * devolvida no índice do texto original, assumindo que a normalização não
+ * altera o comprimento da string (verdade para o alfabeto usado nestas
+ * fontes). `-1` quando não há ocorrência como palavra inteira.
  */
 function localizarPosicaoCorrespondencia(textoOriginal, termoNormalizado) {
   const normalizado = normalizarTexto(textoOriginal || '');
-  return normalizado.indexOf(termoNormalizado);
+  const regex = new RegExp(`\\b${escaparRegex(termoNormalizado)}\\b`);
+  const correspondencia = regex.exec(normalizado);
+  return correspondencia ? correspondencia.index : -1;
 }
 
 /**
