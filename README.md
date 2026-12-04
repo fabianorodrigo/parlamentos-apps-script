@@ -19,6 +19,14 @@ busca periodicamente a pauta de cada casa legislativa, compara com os
 assuntos cadastrados (substring, sem diferenciar maiúsculas/minúsculas ou
 acentos) e envia uma mensagem no Telegram para cada item novo que bater.
 
+Cada item é, na Câmara e no Senado, uma proposição/matéria específica da
+pauta (não o evento/sessão inteiro) — a mensagem do Telegram mostra título,
+ementa e, quando disponível, autor (Senado) ou relator (Câmara), além da
+expressão que bateu com o assunto cadastrado e o link para mais detalhes. Na
+Alerj e na CMRJ (sem API estruturada), a ementa é buscada à parte, só para o
+projeto mais próximo da correspondência encontrada — autor e relator não são
+extraídos nessas duas fontes, por não terem um formato confiável para isso.
+
 Também é possível pedir, a qualquer momento, um resumo consolidado de todas
 as fontes em uma única mensagem.
 
@@ -28,7 +36,7 @@ as fontes em uma única mensagem.
 |---|---|---|
 | Câmara dos Deputados | API oficial de Dados Abertos (`dadosabertos.camara.leg.br/api/v2/eventos`) | JSON estruturado, confiável |
 | Senado Federal | API oficial de Dados Abertos (`legis.senado.leg.br/dadosabertos/plenario/agenda/dia/{data}.json`) | JSON estruturado, confiável |
-| Alerj | Não há API pública de pauta. O script usa o endpoint JSON interno que alimenta a listagem de notícias do site e filtra as notícias do tipo "Pauta de Plenário" / "Ordem do Dia" | Melhor esforço — depende do site não mudar de estrutura |
+| Alerj | Não há API pública de dados abertos. O script usa o endpoint interno que alimenta a página de Ordem do Dia (`www2.alerj.rj.gov.br/ordemdodia/pauta/?op=D&data=`), consultando um dia por vez dentro da janela configurada | Melhor esforço — depende do site não mudar de estrutura |
 | Câmara Municipal do Rio | Não há API pública. O script lê a listagem do sistema legado (Lotus Domino) embutido na página de Ordem do Dia e o texto de cada documento | **Atualmente indisponível**: o servidor da CMRJ parece bloquear conexões vindas da infraestrutura do Google (timeout de conexão), mesmo respondendo normalmente a outras origens. O erro fica isolado no log de execução e não interrompe as demais fontes |
 
 ### Arquivos do projeto

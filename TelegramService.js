@@ -21,19 +21,43 @@ function enviarMensagemTelegram(token, chatId, texto) {
   }
 }
 
+/**
+ * Mensagem de uma notificação: título, ementa/trecho (o que é a lei),
+ * autor/relator (quando disponíveis), a expressão que bateu com o assunto
+ * cadastrado (por que foi selecionada) e o link para ver mais detalhes.
+ */
 function montarMensagemTelegram(item, correspondencias, trecho) {
   const linhas = [];
   linhas.push(`🏛 <b>${escaparHtmlTelegram(item.fonte)}</b>`);
   if (item.dataEvento) {
     linhas.push(`🗓 ${escaparHtmlTelegram(item.dataEvento)}`);
   }
-  linhas.push(`📌 <b>Assunto(s):</b> ${escaparHtmlTelegram(correspondencias.map((a) => a.original).join(', '))}`);
+
   linhas.push('');
-  linhas.push(escaparHtmlTelegram(item.titulo || '(sem título)'));
-  if (trecho) {
+  linhas.push(`<b>${escaparHtmlTelegram(item.titulo || '(sem título)')}</b>`);
+
+  if (item.ementa) {
     linhas.push('');
-    linhas.push(`<i>"...${escaparHtmlTelegram(trecho)}..."</i>`);
+    linhas.push(escaparHtmlTelegram(item.ementa));
   }
+
+  if (item.autor) {
+    linhas.push('');
+    linhas.push(`👤 <b>Autor:</b> ${escaparHtmlTelegram(item.autor)}`);
+  }
+  if (item.relator) {
+    linhas.push(`⚖️ <b>Relator:</b> ${escaparHtmlTelegram(item.relator)}`);
+  }
+
+  linhas.push('');
+  const assuntos = escaparHtmlTelegram(correspondencias.map((a) => a.original).join(', '));
+  if (trecho) {
+    linhas.push(`📌 <b>Assunto encontrado (${assuntos}):</b>`);
+    linhas.push(`<i>"...${escaparHtmlTelegram(trecho)}..."</i>`);
+  } else {
+    linhas.push(`📌 <b>Assunto encontrado:</b> ${assuntos}`);
+  }
+
   if (item.url) {
     linhas.push('');
     linhas.push(`🔗 ${item.url}`);

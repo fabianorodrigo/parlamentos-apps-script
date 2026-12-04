@@ -2,7 +2,20 @@
  * Senado Federal — API de Dados Abertos (JSON).
  * Agenda diária do plenário: um dia por chamada, formato yyyyMMdd.
  * https://legis.senado.leg.br/dadosabertos/plenario/agenda/dia/{yyyyMMdd}.json
+ *
+ * Cada matéria da pauta já vem, no mesmo JSON (sem chamada extra), com sua
+ * ementa (`Ementa`) e autor (`NomeAutor`) — por isso um item de notificação
+ * é por matéria, não por sessão inteira, para a mensagem do Telegram poder
+ * mostrar a lei específica que bateu. Relator não aparece nesta agenda (só
+ * na agenda de reuniões de comissão, endpoint diferente, que esta fonte não
+ * busca) — fica de fora da notificação.
+ *
+ * Sessão sem nenhuma matéria listada (raro, mas possível) entra como um
+ * único item “cru” com todo o texto da sessão, igual ao comportamento
+ * anterior, para nunca desaparecer em silêncio.
  */
+
+const URL_PAGINA_MATERIA_SENADO = 'https://www25.senado.leg.br/web/atividade/materias/-/materia';
 
 function buscarPautaSenado(diasJanela) {
   const itens = [];
@@ -36,17 +49,51 @@ function buscarPautaSenado(diasJanela) {
 
     sessoes.forEach((sessao) => {
       const evento = sessao.Evento || {};
-      const titulo = [evento.DescricaoTipoEvento || sessao.TipoSessao, evento.DescricaoEvento]
+      const tituloSessao = [evento.DescricaoTipoEvento || sessao.TipoSessao, evento.DescricaoEvento]
         .filter(Boolean)
-        .join(' - ');
-      const textoBusca = coletarTextos(sessao).join('\n');
-      itens.push({
-        fonte: 'Senado Federal',
-        idUnico: `senado-${sessao.CodigoSessao}-${sessao.Data}`,
-        dataEvento: `${sessao.Data} ${sessao.Hora || ''}`.trim(),
-        titulo: titulo || 'Sessão do Plenário',
-        textoBusca,
-        url: 'https://www25.senado.leg.br/web/atividade/sessao-plenaria',
+        .join(' - ') || 'Sessão do Plenário';
+      const dataEvento = `${sessao.Data} ${sessao.Hora || ''}`.trim();
+
+      let materias = (sessao.Materias || {}).Materia;
+      if (!materias) materias = [];
+      if (!Array.isArray(materias)) materias = [materias];
+
+      if (materias.length === 0) {
+        itens.push({
+          fonte: 'Senado Federal',
+          idUnico: `senado-${sessao.CodigoSessao}-${sessao.Data}`,
+          dataEvento,
+          titulo: tituloSessao,
+          textoBusca: coletarTextos(sessao).join('\n'),
+          url: 'https://www25.senado.leg.br/web/atividade/sessao-plenaria',
+          ementa: null,
+          autor: null,
+          relator: null,
+        });
+        return;
+      }
+
+      materias.forEach((materia, indice) => {
+        const identificacao = materia.DescricaoIdentificacaoMateria || tituloSessao;
+        const ementa = materia.Ementa || '';
+        const autor = materia.NomeAutor || null;
+        const codigoMateria = materia.CodigoMateria;
+
+        const textoBusca = [identificacao, ementa, tituloSessao].filter(Boolean).join('\n');
+
+        itens.push({
+          fonte: 'Senado Federal',
+          idUnico: `senado-${codigoMateria || `${sessao.CodigoSessao}-${indice}`}-${sessao.Data}`,
+          dataEvento,
+          titulo: identificacao,
+          textoBusca,
+          url: codigoMateria
+            ? `${URL_PAGINA_MATERIA_SENADO}/${codigoMateria}`
+            : 'https://www25.senado.leg.br/web/atividade/sessao-plenaria',
+          ementa: ementa || null,
+          autor,
+          relator: null,
+        });
       });
     });
   }

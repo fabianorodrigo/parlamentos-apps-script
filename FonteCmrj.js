@@ -5,6 +5,17 @@
  * Dia de cada sessão. Buscamos essa listagem e, para cada sessão, o texto
  * completo do documento (que traz os projetos de lei e ementas em votação).
  *
+ * A ementa de cada projeto não está na Ordem do Dia em si — só no documento
+ * do próprio projeto, linkado de lá. Buscar isso para todos os projetos da
+ * pauta seria caro; por isso a busca só acontece, sob demanda, para o
+ * projeto mais próximo de uma correspondência já encontrada (ver
+ * `buscarEmentaCmrj`, chamada por `Main.js` só no item que de fato bateu
+ * com um assunto) — mais simples que na Alerj porque aqui o link já aponta
+ * direto para o documento do projeto, sem etapa de busca intermediária.
+ *
+ * Autor e relator não são extraídos: mesma limitação da Alerj (sistema
+ * legado idêntico) — ficam de fora da notificação.
+ *
  * Fonte "melhor esforço": se a CMRJ mudar o sistema legado, apenas esta
  * função precisa ser revisada.
  */
@@ -14,6 +25,8 @@ const URL_LISTAGEM_ORDEM_DIA_CMRJ =
 
 const REGEX_LINHA_ORDEM_DIA_CMRJ =
   /<a href="([^"]*ordemdia\.nsf[^"]*OpenDocument)">(\d{2}\/\d{2}\/\d{4})<\/a><\/font><\/td><td nowrap><font[^>]*>([^<]*)<\/font><\/td><td nowrap><font[^>]*>([^<]*)<\/font><\/td><td nowrap><img[^>]*><\/td><td nowrap><font[^>]*>\s*([^<]*)<\/font>/gs;
+
+const URL_BASE_CMRJ = 'https://aplicnt.camara.rj.gov.br';
 
 // o servidor da CMRJ envia uma cadeia de certificado TLS incompleta
 // (falta o intermediário da Sectigo); sem isso o UrlFetchApp recusa a
@@ -39,9 +52,13 @@ function buscarPautaCmrj() {
   const linhas = extrairLinhasOrdemDiaCmrj(resposta.getContentText());
 
   return linhas.map((linha) => {
+    const urlDocumento = `${URL_BASE_CMRJ}${linha.href}`;
     let corpo = "";
     try {
-      corpo = obterTextoDocumentoCmrj(linha.href);
+      const respostaDocumento = UrlFetchApp.fetch(urlDocumento, OPCOES_FETCH_CMRJ);
+      if (respostaDocumento.getResponseCode() === 200) {
+        corpo = htmlParaMarkdown(respostaDocumento.getContentText(), urlDocumento);
+      }
     } catch (e) {
       // segue apenas com os metadados da listagem
     }
@@ -52,7 +69,11 @@ function buscarPautaCmrj() {
       dataEvento: `${linha.data} ${linha.hora}`,
       titulo,
       textoBusca: `${titulo}\n${corpo}`,
-      url: `https://aplicnt.camara.rj.gov.br${linha.href}`,
+      url: urlDocumento,
+      ementa: null,
+      autor: null,
+      relator: null,
+      buscarEmentaLazy: (posicaoMatch) => buscarEmentaCmrj(corpo, posicaoMatch),
     };
   });
 }
@@ -72,11 +93,30 @@ function extrairLinhasOrdemDiaCmrj(html) {
   return linhas;
 }
 
-function obterTextoDocumentoCmrj(caminhoRelativo) {
-  const url = `https://aplicnt.camara.rj.gov.br${caminhoRelativo}`;
-  const resposta = UrlFetchApp.fetch(url, OPCOES_FETCH_CMRJ);
-  if (resposta.getResponseCode() !== 200) {
-    return "";
+/**
+ * Busca a ementa do projeto de lei mais próximo de `posicaoMatch` dentro de
+ * `textoSessao` (o corpo do documento da sessão, já em Markdown — ver
+ * `buscarPautaCmrj`): o link do projeto já aponta direto para o documento
+ * de tramitação dele (sem etapa de busca, diferente da Alerj). Qualquer
+ * falha devolve `null` (nunca lança) — "melhor esforço": a notificação sai
+ * sem ementa, não deixa de sair.
+ */
+function buscarEmentaCmrj(textoSessao, posicaoMatch) {
+  const link = encontrarLinkProjetoMaisProximo(textoSessao, posicaoMatch);
+  if (!link) {
+    return null;
   }
-  return htmlParaTexto(resposta.getContentText());
+
+  let resposta;
+  try {
+    resposta = UrlFetchApp.fetch(link.url, OPCOES_FETCH_CMRJ);
+  } catch (e) {
+    return null;
+  }
+  if (resposta.getResponseCode() !== 200) {
+    return null;
+  }
+
+  const textoDocumento = htmlParaMarkdown(resposta.getContentText(), link.url);
+  return extrairEmentaDoDocumento(textoDocumento);
 }

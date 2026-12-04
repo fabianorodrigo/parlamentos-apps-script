@@ -118,7 +118,7 @@ function verificarPautas() {
       buscar: () => buscarPautaCamara(diasJanela),
     },
     { nome: "Senado Federal", buscar: () => buscarPautaSenado(diasJanela) },
-    { nome: "Alerj", buscar: () => buscarPautaAlerj() },
+    { nome: "Alerj", buscar: () => buscarPautaAlerj(diasJanela) },
     { nome: "Câmara Municipal do Rio", buscar: () => buscarPautaCmrj() },
   ];
 
@@ -160,6 +160,21 @@ function verificarPautas() {
         item.textoBusca,
         correspondencias[0].normalizado,
       );
+
+      if (!item.ementa && typeof item.buscarEmentaLazy === "function") {
+        const posicaoMatch = localizarPosicaoCorrespondencia(
+          item.textoBusca,
+          correspondencias[0].normalizado,
+        );
+        try {
+          item.ementa = item.buscarEmentaLazy(posicaoMatch);
+        } catch (e) {
+          logMensagem(
+            "AVISO",
+            `Falha ao buscar ementa de ${item.idUnico}: ${e.message}`,
+          );
+        }
+      }
 
       try {
         enviarMensagemTelegram(
@@ -217,7 +232,7 @@ function enviarResumoDiario() {
       buscar: () => buscarPautaCamara(diasJanela),
     },
     { nome: "Senado Federal", buscar: () => buscarPautaSenado(diasJanela) },
-    { nome: "Alerj", buscar: () => buscarPautaAlerj() },
+    { nome: "Alerj", buscar: () => buscarPautaAlerj(diasJanela) },
     { nome: "Câmara Municipal do Rio", buscar: () => buscarPautaCmrj() },
   ];
 
