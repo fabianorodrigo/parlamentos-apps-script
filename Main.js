@@ -156,15 +156,13 @@ function verificarPautas() {
         `Correspondência em ${fonte.nome} (${item.idUnico}): ${correspondencias.map((a) => a.original).join(", ")}`,
       );
 
-      const trecho = extrairTrecho(
-        item.textoBusca,
-        correspondencias[0].normalizado,
-      );
+      const termoNormalizado = correspondencias[0].normalizado;
+      const trechoBruto = extrairTrecho(item.textoBusca, termoNormalizado);
 
       if (!item.ementa && typeof item.buscarEmentaLazy === "function") {
         const posicaoMatch = localizarPosicaoCorrespondencia(
           item.textoBusca,
-          correspondencias[0].normalizado,
+          termoNormalizado,
         );
         try {
           item.ementa = item.buscarEmentaLazy(posicaoMatch);
@@ -175,6 +173,14 @@ function verificarPautas() {
           );
         }
       }
+
+      // Com a palavra-chave já visível na ementa, mostrar de novo o trecho
+      // onde ela ocorre no corpo seria redundante — só mostramos o trecho
+      // quando a correspondência caiu fora da ementa (ex.: no texto do
+      // órgão/evento, ou quando não há ementa disponível).
+      const termoJaNaEmenta =
+        item.ementa && normalizarTexto(item.ementa).includes(termoNormalizado);
+      const trecho = termoJaNaEmenta ? "" : trechoBruto;
 
       try {
         enviarMensagemTelegram(

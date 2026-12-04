@@ -22,16 +22,22 @@ function enviarMensagemTelegram(token, chatId, texto) {
 }
 
 /**
- * Mensagem de uma notificação: título, ementa/trecho (o que é a lei),
- * autor/relator (quando disponíveis), a expressão que bateu com o assunto
- * cadastrado (por que foi selecionada) e o link para ver mais detalhes.
+ * Mensagem de uma notificação: assunto encontrado logo após a fonte/data,
+ * título, ementa (o que é a lei), autor/relator (quando disponíveis) e o
+ * link para ver mais detalhes. O trecho de contexto (`trecho`) só aparece
+ * quando a palavra-chave não está contida na própria ementa — quando está,
+ * mostrá-lo de novo seria redundante (ver `Main.js`, que decide isso antes
+ * de chamar esta função).
  */
 function montarMensagemTelegram(item, correspondencias, trecho) {
   const linhas = [];
+  const assuntos = escaparHtmlTelegram(correspondencias.map((a) => a.original).join(', '));
+
   linhas.push(`🏛 <b>${escaparHtmlTelegram(item.fonte)}</b>`);
   if (item.dataEvento) {
     linhas.push(`🗓 ${escaparHtmlTelegram(item.dataEvento)}`);
   }
+  linhas.push(`📌 <b>Assunto:</b> ${assuntos}`);
 
   linhas.push('');
   linhas.push(`<b>${escaparHtmlTelegram(item.titulo || '(sem título)')}</b>`);
@@ -42,20 +48,15 @@ function montarMensagemTelegram(item, correspondencias, trecho) {
   }
 
   if (item.autor) {
-    linhas.push('');
-    linhas.push(`👤 <b>Autor:</b> ${escaparHtmlTelegram(item.autor)}`);
+    linhas.push(`👤 Autor: ${escaparHtmlTelegram(item.autor)}`);
   }
   if (item.relator) {
-    linhas.push(`⚖️ <b>Relator:</b> ${escaparHtmlTelegram(item.relator)}`);
+    linhas.push(`⚖️ Relator: ${escaparHtmlTelegram(item.relator)}`);
   }
 
-  linhas.push('');
-  const assuntos = escaparHtmlTelegram(correspondencias.map((a) => a.original).join(', '));
   if (trecho) {
-    linhas.push(`📌 <b>Assunto encontrado (${assuntos}):</b>`);
-    linhas.push(`<i>"...${escaparHtmlTelegram(trecho)}..."</i>`);
-  } else {
-    linhas.push(`📌 <b>Assunto encontrado:</b> ${assuntos}`);
+    linhas.push('');
+    linhas.push(`🔍: "...${escaparHtmlTelegram(trecho)}..."`);
   }
 
   if (item.url) {
